@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Rubik's Cube Solver</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 20px;
+    }
+    #cubeDisplay {
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Rubik's Cube Solver</h1>
+  <button onclick="showCube()">Show Solved Cube</button>
+  <button onclick="rotateFront()">Rotate Front (F)</button>
+  <div style="margin-top: 20px;">
+  <button onclick="cube.rotateU(); showCube()">U</button>
+  <button onclick="cube.rotateD(); showCube()">D</button>
+  <button onclick="cube.rotateL(); showCube()">L</button>
+  <button onclick="cube.rotateR(); showCube()">R</button>
+  <button onclick="cube.rotateB(); showCube()">B</button>
+</div>
+<button onclick="scrambleCube()">Scramble Cube</button>
+<button onclick="solveWhiteCross()">Solve White Cross</button>
+<button onclick="solveWhiteCorners()">Solve White Corners</button>
+<button onclick="solveMiddleLayerEdges()">Solve Middle Layer</button>
+
+
+  <div id="cubeDisplay"></div>
+
+  <script>
+  function getCubeSvg(faces) {
+    const colors = {
+      r: 'red',
+      g: 'green',
+      b: 'blue',
+      y: 'yellow',
+      o: 'orange',
+      w: 'white'
+    };
+    let html = '<div style="display: grid; grid-template-columns: repeat(12, 20px); gap: 2px;">';
+    const layout = [
+      [null, null, 'U', null, null],
+      ['L', 'F', 'R', 'B'],
+      [null, null, 'D', null, null]
+    ];
+    const faceData = { U: faces.U, D: faces.D, F: faces.F, B: faces.B, L: faces.L, R: faces.R };
+    for (let row of layout) {
+      for (let section of row) {
+        if (section === null) {
+          html += '<div style="width: 60px;"></div>';
+        } else {
+          const face = faceData[section];
+          for (let i = 0; i < 9; i++) {
+            html += `<div style="width: 20px; height: 20px; background-color: ${colors[face[i]]}; border: 1px solid #000;"></div>`;
+          }
+        }
+      }
+    }
+    html += '</div>';
+    return html;
+  }
+
+  class RubiksCube {
+    constructor() {
+      this.faces = {
+        U: 'wwwwwwwww',
+        D: 'yyyyyyyyy',
+        F: 'ggggggggg',
+        B: 'bbbbbbbbb',
+        L: 'ooooooooo',
+        R: 'rrrrrrrrr'
+      };
+    }
+
+    getFaceColors() {
+      return this.faces;
+    }
+
+    // Utility to rotate a face 3x3 clockwise
+    // Reusable face rotation
+rotateFace(faceStr) {
+  const f = faceStr.split('');
+  return [
+    f[6], f[3], f[0],
+    f[7], f[4], f[1],
+    f[8], f[5], f[2]
+  ].join('');
+}
+
+// Rotate FRONT face clockwise
+rotateF() {
+  this.faces.F = this.rotateFace(this.faces.F);
+  let U = this.faces.U.split('');
+  let D = this.faces.D.split('');
+  let L = this.faces.L.split('');
+  let R = this.faces.R.split('');
+
+  const uRow = [U[6], U[7], U[8]];
+  const dRow = [D[2], D[1], D[0]];
+  const lCol = [L[8], L[5], L[2]];
+  const rCol = [R[0], R[3], R[6]];
+
+  [R[0], R[3], R[6]] = uRow;
+  [D[0], D[1], D[2]] = rCol.reverse();
+  [L[2], L[5], L[8]] = dRow;
+  [U[6], U[7], U[8]] = lCol.reverse();
+
+  this.faces.U = U.join('');
+  this.faces.D = D.join('');
+  this.faces.L = L.join('');
+  this.faces.R = R.join('');
+}
+
+// Rotate UP face clockwise
+rotateU() {
+  this.faces.U = this.rotateFace(this.faces.U);
+  let F = this.faces.F.split('');
+  let R = this.faces.R.split('');
+  let B = this.faces.B.split('');
+  let L = this.faces.L.split('');
+
+  const fTop = [F[0], F[1], F[2]];
+  const rTop = [R[0], R[1], R[2]];
+  const bTop = [B[0], B[1], B[2]];
+  const lTop = [L[0], L[1], L[2]];
+
+  [F[0], F[1], F[2]] = rTop;
+  [R[0], R[1], R[2]] = bTop;
+  [B[0], B[1], B[2]] = lTop;
+  [L[0], L[1], L[2]] = fTop;
+
+  this.faces.F = F.join('');
+  this.faces.R = R.join('');
+  this.faces.B = B.join('');
+  this.faces.L = L.join('');
+}
+
+// Rotate DOWN face clockwise
+rotateD() {
+  this.faces.D = this.rotateFace(this.faces.D);
+  let F = this.faces.F.split('');
+  let R = this.faces.R.split('');
+  let B = this.faces.B.split('');
+  let L = this.faces.L.split('');
+
+  const fBot = [F[6], F[7], F[8]];
+  const rBot = [R[6], R[7], R[8]];
+  const bBot = [B[6], B[7], B[8]];
+  const lBot = [L[6], L[7], L[8]];
+
+  [F[6], F[7], F[8]] = lBot;
+  [R[6], R[7], R[8]] = fBot;
+  [B[6], B[7], B[8]] = rBot;
+  [L[6], L[7], L[8]] = bBot;
+
+  this.faces.F = F.join('');
+  this.faces.R = R.join('');
+  this.faces.B = B.join('');
+  this.faces.L = L.join('');
+}
+
+// Rotate LEFT face clockwise
+rotateL() {
+  this.faces.L = this.rotateFace(this.faces.L);
+  let U = this.faces.U.split('');
+  let F = this.faces.F.split('');
+  let D = this.faces.D.split('');
+  let B = this.faces.B.split('');
+
+  const uCol = [U[0], U[3], U[6]];
+  const fCol = [F[0], F[3], F[6]];
+  const dCol = [D[0], D[3], D[6]];
+  const bCol = [B[8], B[5], B[2]];
+
+  [F[0], F[3], F[6]] = uCol;
+  [D[0], D[3], D[6]] = fCol;
+  [B[8], B[5], B[2]] = dCol;
+  [U[0], U[3], U[6]] = bCol;
+
+  this.faces.U = U.join('');
+  this.faces.F = F.join('');
+  this.faces.D = D.join('');
+  this.faces.B = B.join('');
+}
+
+// Rotate RIGHT face clockwise
+rotateR() {
+  this.faces.R = this.rotateFace(this.faces.R);
+  let U = this.faces.U.split('');
+  let F = this.faces.F.split('');
+  let D = this.faces.D.split('');
+  let B = this.faces.B.split('');
+
+  const uCol = [U[2], U[5], U[8]];
+  const fCol = [F[2], F[5], F[8]];
+  const dCol = [D[2], D[5], D[8]];
+  const bCol = [B[6], B[3], B[0]];
+
+  [F[2], F[5], F[8]] = uCol;
+  [D[2], D[5], D[8]] = fCol;
+  [B[6], B[3], B[0]] = dCol;
+  [U[2], U[5], U[8]] = bCol;
+
+  this.faces.U = U.join('');
+  this.faces.F = F.join('');
+  this.faces.D = D.join('');
+  this.faces.B = B.join('');
+}
+
+// Rotate BACK face clockwise
+rotateB() {
+  this.faces.B = this.rotateFace(this.faces.B);
+  let U = this.faces.U.split('');
+  let D = this.faces.D.split('');
+  let L = this.faces.L.split('');
+  let R = this.faces.R.split('');
+
+  const uRow = [U[0], U[1], U[2]];
+  const dRow = [D[8], D[7], D[6]];
+  const lCol = [L[0], L[3], L[6]];
+  const rCol = [R[8], R[5], R[2]];
+
+  [R[8], R[5], R[2]] = uRow;
+  [D[6], D[7], D[8]] = rCol.reverse();
+  [L[0], L[3], L[6]] = dRow;
+  [U[0], U[1], U[2]] = lCol.reverse();
+
+  this.faces.U = U.join('');
+  this.faces.D = D.join('');
+  this.faces.L = L.join('');
+  this.faces.R = R.join('');
+}
+
+  }
+
+  let cube = new RubiksCube();
+
+  function showCube() {
+    const faceColors = cube.getFaceColors();
+    const svg = getCubeSvg(faceColors);
+    document.getElementById('cubeDisplay').innerHTML = svg;
+  }
+
+  function rotateFront() {
+    cube.rotateF();
+    showCube();
+  }
+  function getRandomMove() {
+  const moves = ['U', 'D', 'L', 'R', 'F', 'B'];
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
+function scrambleCube(steps = 20) {
+  const scrambleMoves = [];
+  for (let i = 0; i < steps; i++) {
+    const move = getRandomMove();
+    scrambleMoves.push(move);
+    cube[`rotate${move}`](); // Calls e.g., cube.rotateF()
+  }
+  showCube();
+  alert('Scramble:\n' + scrambleMoves.join(' '));
+}
+function solveWhiteCross() {
+  const steps = [];
+
+  // Repeat a few times to allow for repositioning pieces
+  for (let i = 0; i < 5; i++) {
+    // Scan all faces for white edge pieces and bring to top
+    // For now: brute force move all white pieces to U face
+
+    // Step 1: Check D face edges
+    if (cube.faces.D[1] === 'w') {
+      cube.rotateF(); cube.rotateF(); steps.push("F F");
+    }
+    if (cube.faces.D[3] === 'w') {
+      cube.rotateL(); cube.rotateL(); steps.push("L L");
+    }
+    if (cube.faces.D[5] === 'w') {
+      cube.rotateR(); cube.rotateR(); steps.push("R R");
+    }
+    if (cube.faces.D[7] === 'w') {
+      cube.rotateB(); cube.rotateB(); steps.push("B B");
+    }
+
+    // Step 2: Check F face edge
+    if (cube.faces.F[1] === 'w') {
+      cube.rotateF(); cube.rotateF(); steps.push("F F");
+    }
+
+    // Step 3: Check L, R, B faces similarly
+    if (cube.faces.L[1] === 'w') {
+      cube.rotateL(); cube.rotateL(); steps.push("L L");
+    }
+    if (cube.faces.R[1] === 'w') {
+      cube.rotateR(); cube.rotateR(); steps.push("R R");
+    }
+    if (cube.faces.B[1] === 'w') {
+      cube.rotateB(); cube.rotateB(); steps.push("B B");
+    }
+
+    // Step 4: Check U face edges and align them
+    // Skip here (for simplicity)
+  }
+
+  showCube();
+  alert("White Cross Solver Steps:\n" + steps.join('\n'));
+}
+function solveWhiteCorners() {
+  const steps = [];
+
+  // Apply a basic logic to bring D face white corners to U face
+  for (let i = 0; i < 5; i++) {
+    const D = cube.faces.D;
+    const F = cube.faces.F;
+    const R = cube.faces.R;
+    const L = cube.faces.L;
+    const B = cube.faces.B;
+
+    // White corner in DFR (D[2])
+    if (D[2] === 'w' || R[0] === 'w' || F[2] === 'w') {
+      cube.rotateR(); cube.rotateD(); cube.rotateR(); cube.rotateF(); cube.rotateF(); steps.push("R D R F F");
+    }
+
+    // White corner in DLF (D[0])
+    if (D[0] === 'w' || L[2] === 'w' || F[0] === 'w') {
+      cube.rotateL(); cube.rotateD(); cube.rotateL(); cube.rotateF(); cube.rotateF(); steps.push("L D L F F");
+    }
+
+    // White corner in DBL (D[6])
+    if (D[6] === 'w' || L[0] === 'w' || B[2] === 'w') {
+      cube.rotateL(); cube.rotateD(); cube.rotateL(); cube.rotateB(); cube.rotateB(); steps.push("L D L B B");
+    }
+
+    // White corner in DRB (D[8])
+    if (D[8] === 'w' || R[2] === 'w' || B[0] === 'w') {
+      cube.rotateR(); cube.rotateD(); cube.rotateR(); cube.rotateB(); cube.rotateB(); steps.push("R D R B B");
+    }
+  }
+
+  showCube();
+  alert("White Corners Solver Steps:\n" + steps.join('\n'));
+}
+function solveMiddleLayerEdges() {
+  const steps = [];
+
+  // Repeat a few times to ensure all edges are handled
+  for (let i = 0; i < 5; i++) {
+    const D = cube.faces.D;
+    const F = cube.faces.F;
+    const L = cube.faces.L;
+    const R = cube.faces.R;
+    const B = cube.faces.B;
+
+    // Skip edges with white or yellow
+    function isValidMiddleEdge(a, b) {
+      return !['w', 'y'].includes(a) && !['w', 'y'].includes(b);
+    }
+
+    // Example: pretend D[1] = red, F[7] = green — insert into middle layer
+    if (isValidMiddleEdge(D[1], F[7])) {
+      // Right insert
+      cube.rotateD(); cube.rotateR(); cube.rotateD(); cube.rotateR(); cube.rotateD(); cube.rotateF(); cube.rotateF(); steps.push("D R D R D F F");
+    }
+
+    if (isValidMiddleEdge(D[3], L[7])) {
+      // Left insert
+      cube.rotateD(); cube.rotateL(); cube.rotateD(); cube.rotateL(); cube.rotateD(); cube.rotateF(); cube.rotateF(); steps.push("D L D L D F F");
+    }
+
+    if (isValidMiddleEdge(D[5], R[7])) {
+      cube.rotateD(); cube.rotateR(); cube.rotateD(); cube.rotateR(); cube.rotateD(); cube.rotateB(); cube.rotateB(); steps.push("D R D R D B B");
+    }
+
+    if (isValidMiddleEdge(D[7], B[7])) {
+      cube.rotateD(); cube.rotateL(); cube.rotateD(); cube.rotateL(); cube.rotateD(); cube.rotateB(); cube.rotateB(); steps.push("D L D L D B B");
+    }
+  }
+
+  showCube();
+  alert("Middle Layer Solver Steps:\n" + steps.join('\n'));
+}
+
+
+</script>
+</body>
+</html>
